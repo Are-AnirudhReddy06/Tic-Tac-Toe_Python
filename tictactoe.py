@@ -1,12 +1,9 @@
 # tic tac toe game with AI
 
-# whos playing
-player = 'X'   # thats me
-computer = 'O'  # thats the AI
+import random
+
 blank = ' '
 
-
-# this just shows the board on screen
 def show_board(board):
     print("")
     print("", board[0], "|", board[1], "|", board[2])
@@ -16,8 +13,6 @@ def show_board(board):
     print("", board[6], "|", board[7], "|", board[8])
     print("")
 
-
-# checks if someone won
 def check_winner(board, who):
     # check all the rows first
     if board[0] == who and board[1] == who and board[2] == who:
@@ -41,154 +36,190 @@ def check_winner(board, who):
     if board[2] == who and board[4] == who and board[6] == who:
         return True
 
-    # nobody won yet
     return False
 
-
-# see if the board is full and no more moves
 def board_is_full(board):
-    full = True
-    for i in range(9):
-        if board[i] == blank:
-            full = False  # found an empty spot so not full
-    return full
+    return all(spot != blank for spot in board)
 
+def get_empty_spots(board):
+    return [i for i, spot in enumerate(board) if spot == blank]
 
-# this is the minimax thing, it looks at all possible moves
-def minimax(board, depth, my_turn):
-
-    # if computer won give it a good score
-    if check_winner(board, computer) == True:
+def minimax(board, depth, alpha, beta, my_turn, computer, player):
+    if check_winner(board, computer):
         return 10 - depth
-
-    # if i won give a bad score (bad for computer)
-    if check_winner(board, player) == True:
+    if check_winner(board, player):
         return depth - 10
-
-    # nobody won and board is full = draw
-    if board_is_full(board) == True:
+    if board_is_full(board):
         return 0
 
-    if my_turn == True:
-        # computer is trying to get highest score
-        best = -1000  # start very low
-
-        for i in range(9):
-            if board[i] == blank:
-                board[i] = computer  # try putting O here
-                score = minimax(board, depth + 1, False)
-                board[i] = blank  # put it back
-                if score > best:
-                    best = score
-
-        return best
-
-    else:
-        # player is trying to get lowest score (bad for computer)
-        best = 1000  # start very high
-
-        for i in range(9):
-            if board[i] == blank:
-                board[i] = player  # try putting X here
-                score = minimax(board, depth + 1, True)
-                board[i] = blank  # undo it
-                if score < best:
-                    best = score
-
-        return best
-
-
-# figure out which square is best for the computer to play
-def get_computer_move(board):
-    best_score = -1000
-    best_spot = -1  # -1 means we havent found anything yet
-
-    # try every empty square
-    for i in range(9):
-        if board[i] == blank:
+    if my_turn:
+        best = -1000
+        for i in get_empty_spots(board):
             board[i] = computer
-            this_score = minimax(board, 0, False)
-            board[i] = blank  # undo
+            score = minimax(board, depth + 1, alpha, beta, False, computer, player)
+            board[i] = blank
+            if score > best:
+                best = score
+            alpha = max(alpha, best)
+            if beta <= alpha:
+                break
+        return best
+    else:
+        best = 1000
+        for i in get_empty_spots(board):
+            board[i] = player
+            score = minimax(board, depth + 1, alpha, beta, True, computer, player)
+            board[i] = blank
+            if score < best:
+                best = score
+            beta = min(beta, best)
+            if beta <= alpha:
+                break
+        return best
 
+def get_computer_move(board, difficulty, computer, player):
+    empty_spots = get_empty_spots(board)
+    if not empty_spots:
+        return -1
 
-            if this_score > best_score:
-                best_score = this_score
-                best_spot = i
+    # Easy: 50% random move if available
+    if difficulty == 'easy':
+        if random.random() < 0.6:
+            return random.choice(empty_spots)
+        # otherwise fall through to minimax
+
+    # Medium: 30% random move, else best move
+    if difficulty == 'medium':
+        if random.random() < 0.3:
+            return random.choice(empty_spots)
+
+    # Unbeatable / fallback for medium/easy
+    best_score = -1000
+    best_spot = empty_spots[0]
+
+    for i in empty_spots:
+        board[i] = computer
+        this_score = minimax(board, 0, -1000, 1000, False, computer, player)
+        board[i] = blank
+
+        if this_score > best_score:
+            best_score = this_score
+            best_spot = i
 
     return best_spot
 
+def get_player_symbol():
+    while True:
+        choice = input("Do you want to play as X or O? (X goes first): ").strip().upper()
+        if choice in ['X', 'O']:
+            return choice
+        print("Invalid choice. Please type 'X' or 'O'.")
 
-# main game starts here
+def get_difficulty():
+    print("\nSelect Difficulty:")
+    print(" 1. Easy")
+    print(" 2. Medium")
+    print(" 3. Unbeatable")
+    while True:
+        choice = input("Choose difficulty (1-3): ").strip()
+        if choice == '1':
+            return 'easy'
+        elif choice == '2':
+            return 'medium'
+        elif choice == '3' or choice == '':
+            return 'unbeatable'
+        print("Invalid option. Please choose 1, 2, or 3.")
+
 def main():
-
-    # make the empty board (9 spots, all blank)
-    board = [blank, blank, blank, blank, blank, blank, blank, blank, blank]
-
     print("============================")
     print("   TIC TAC TOE vs AI")
     print("============================")
-    print("you are X the computer is O")
-    print("pick a number 1-9 to play")
-    print("")
 
-    # show numbered board so player knows what number = what spot
-    show_board(['1', '2', '3', '4', '5', '6', '7', '8', '9'])
+    stats = {'wins': 0, 'losses': 0, 'draws': 0}
 
-    game_over = False
+    playing = True
+    while playing:
+        player = get_player_symbol()
+        computer = 'O' if player == 'X' else 'X'
+        difficulty = get_difficulty()
 
-    while game_over == False:
+        board = [blank] * 9
+        current_turn = 'X' # X always goes first in Tic Tac Toe
 
-        # players turn
-        got_valid_move = False
-        while got_valid_move == False:
-            try:
-                user_input = input("your move (1-9): ")
-                move = int(user_input)
-                move = move - 1  # convert to 0-8 for the list
+        print(f"\nYou are {player}, Computer is {computer}. Difficulty: {difficulty.capitalize()}")
+        print("Pick a number 1-9 to play")
+        show_board(['1', '2', '3', '4', '5', '6', '7', '8', '9'])
 
-                if move >= 0 and move <= 8:
-                    if board[move] == blank:
-                        board[move] = player
-                        got_valid_move = True
-                    else:
-                        print("that spot is taken!! try another")
-                else:
-                    print("number must be between 1 and 9")
-            except:
-                print("thats not a number, please type a number")
+        game_over = False
 
-        show_board(board)
+        while not game_over:
+            if current_turn == player:
+                # Player turn
+                got_valid_move = False
+                while not got_valid_move:
+                    try:
+                        user_input = input(f"Your move as {player} (1-9): ")
+                        move = int(user_input) - 1
 
-        # check if player won 
-        if check_winner(board, player) == True:
-            print("wait you actually won??? that shouldnt happen")
-            game_over = True
-            break
+                        if 0 <= move <= 8:
+                            if board[move] == blank:
+                                board[move] = player
+                                got_valid_move = True
+                            else:
+                                print("That spot is taken! Try another.")
+                        else:
+                            print("Number must be between 1 and 9.")
+                    except ValueError:
+                        print("That's not a number, please type a number.")
+                    except (KeyboardInterrupt, EOFError):
+                        print("\nExiting game. Goodbye!")
+                        return
 
-        if board_is_full(board) == True:
-            print("its a draw!!")
-            game_over = True
-            break
+                show_board(board)
 
-        # Computers turn
-        print("computer is thinking...")
+                if check_winner(board, player):
+                    print("🎉 Incredible! You won!")
+                    stats['wins'] += 1
+                    game_over = True
+                    break
 
-        ai_spot = get_computer_move(board)
-        board[ai_spot] = computer
-        print("computer played spot", ai_spot + 1)  # +1 so it shows 1-9 not 0-8
+                if board_is_full(board):
+                    print("It's a draw!")
+                    stats['draws'] += 1
+                    game_over = True
+                    break
 
-        show_board(board)
+                current_turn = computer
+            else:
+                # Computer turn
+                print("Computer is thinking...")
+                ai_spot = get_computer_move(board, difficulty, computer, player)
+                if ai_spot != -1:
+                    board[ai_spot] = computer
+                    print(f"Computer played spot {ai_spot + 1}")
 
-        if check_winner(board, computer) == True:
-            print("computer wins... you lose sorry")
-            game_over = True
-            break
+                show_board(board)
 
-        if board_is_full(board) == True:
-            print("its a draw!!")
-            game_over = True
-            break
+                if check_winner(board, computer):
+                    print("🤖 Computer wins! Better luck next time.")
+                    stats['losses'] += 1
+                    game_over = True
+                    break
 
+                if board_is_full(board):
+                    print("It's a draw!")
+                    stats['draws'] += 1
+                    game_over = True
+                    break
 
-# run it
-main()
+                current_turn = player
+
+        print(f"\nScoreboard -> Wins: {stats['wins']} | Losses: {stats['losses']} | Draws: {stats['draws']}")
+        
+        again = input("\nPlay again? (y/n): ").strip().lower()
+        if again != 'y' and again != 'yes':
+            print("Thanks for playing! Goodbye.")
+            playing = False
+
+if __name__ == '__main__':
+    main()
