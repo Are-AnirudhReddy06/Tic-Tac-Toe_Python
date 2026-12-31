@@ -11,8 +11,11 @@ An enhanced, robust command-line Tic-Tac-Toe game written in Python featuring di
 The game is played on a 3x3 grid. The grid squares are mapped to numbers `1` through `9` as shown below:
 
  1 | 2 | 3
+ --|---|---
  4 | 5 | 6
+ --|---|---
  7 | 8 | 9
+
 
 1. Choose your symbol (`X` or `O`) and difficulty level (**Easy**, **Medium**, or **Unbeatable**).
 2. Type a number from `1-9` to choose your spot and press `Enter`.
